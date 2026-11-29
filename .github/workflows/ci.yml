@@ -47,6 +47,9 @@ jobs:
           tflint_version: v${{ env.TFLINT_VERSION }}
 
       - name: Initialize and run TFLint (Google ruleset)
+        env:
+          # Authenticated plugin download avoids the anonymous GitHub API rate limit on shared runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init --config="$(pwd)/.tflint.hcl"
           tflint --recursive --config="$(pwd)/.tflint.hcl"
