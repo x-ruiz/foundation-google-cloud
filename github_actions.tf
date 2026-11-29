@@ -48,7 +48,7 @@ locals {
   #     slug            = "x-ruiz-promotion"
   #     owner           = "x-ruiz"
   #     html_url        = "https://github.com/apps/x-ruiz-promotion"
-  #     installation_id = 187040340
+  #     installation_id = 187040340   # written by gh-bot; not used here
   #   }
   ci_app_config = var.ci_github_app_dir == null ? null : jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json"))
 
@@ -67,14 +67,12 @@ locals {
       prefix     = cfg.github_var_prefix
     } if cfg.sync_github_vars
   }
-  # One installation association per repository, even if several folders share it, e.g.:
-  #   toset(["playground-cloud-engineering"])
-  ci_app_repositories = toset([for f in local.ci_app_folders : f.repository])
 }
 
-# Copy flow (README.md diagram): app.json app_id -> <PREFIX>_CI_APP_ID variable, private-key.pem ->
-# <PREFIX>_CI_APP_PRIVATE_KEY secret (one pair per entry in local.ci_app_folders), and the App
-# installation is extended to each repository in local.ci_app_repositories.
+# Copy flow (README.md diagram): app.json app_id -> <PREFIX>_CI_APP_ID variable and private-key.pem ->
+# <PREFIX>_CI_APP_PRIVATE_KEY secret, one pair per entry in local.ci_app_folders. Which repositories the
+# App can access is set on its installation in GitHub (currently all repositories), not here: the
+# installation endpoints reject the operator's gh OAuth token (Spec 01 Non-Goals).
 resource "github_actions_variable" "ci_app_id" {
   for_each = local.ci_app_folders
 
@@ -96,11 +94,4 @@ resource "github_actions_secret" "ci_app_private_key" {
   repository  = each.value.repository
   secret_name = "${each.value.prefix}_CI_APP_PRIVATE_KEY"
   value       = sensitive(file("${pathexpand(var.ci_github_app_dir)}/private-key.pem"))
-}
-
-resource "github_app_installation_repository" "ci_app" {
-  for_each = local.ci_app_repositories
-
-  installation_id = tostring(local.ci_app_config.installation_id)
-  repository      = each.value
 }

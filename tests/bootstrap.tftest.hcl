@@ -257,9 +257,14 @@ run "reject_invalid_folder_repo_format" {
 run "ci_github_app_disabled_by_default" {
   command = plan
 
+  # Explicit null: `tofu test` also loads a local (gitignored) terraform.tfvars that may set it.
+  variables {
+    ci_github_app_dir = null
+  }
+
   assert {
-    condition     = length(github_actions_variable.ci_app_id) == 0 && length(github_actions_secret.ci_app_private_key) == 0 && length(github_app_installation_repository.ci_app) == 0
-    error_message = "With ci_github_app_dir = null, no CI App variables, secrets, or installations may be managed."
+    condition     = length(github_actions_variable.ci_app_id) == 0 && length(github_actions_secret.ci_app_private_key) == 0
+    error_message = "With ci_github_app_dir = null, no CI App variables or secrets may be managed."
   }
 }
 
@@ -314,21 +319,16 @@ run "ci_github_app_synced_per_ci_folder" {
   }
 
   assert {
-    condition     = length(github_app_installation_repository.ci_app) == 1 && github_app_installation_repository.ci_app["playground-cloud-engineering"].installation_id == "7654321"
-    error_message = "The CI App must be installed once per synced repository (deduplicated across folders)."
-  }
-
-  assert {
     condition     = length(github_actions_variable.folder_ci) == 14
     error_message = "The 7 org-owned variables per CI folder must stay unchanged when the CI App is enabled."
   }
 }
 
-run "reject_ci_app_dir_without_installation_id" {
+run "reject_ci_app_dir_with_non_numeric_app_id" {
   command = plan
 
   variables {
-    ci_github_app_dir = "./tests/fixtures/ci_app_no_installation"
+    ci_github_app_dir = "./tests/fixtures/ci_app_bad_app_id"
   }
 
   expect_failures = [var.ci_github_app_dir]
