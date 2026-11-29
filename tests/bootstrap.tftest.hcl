@@ -259,7 +259,7 @@ run "ci_github_app_disabled_by_default" {
 
   assert {
     condition     = length(github_actions_variable.ci_app_id) == 0 && length(github_actions_secret.ci_app_private_key) == 0 && length(github_app_installation_repository.ci_app) == 0
-    error_message = "With ci_github_app = null, no CI App variables, secrets, or installations may be managed."
+    error_message = "With ci_github_app_dir = null, no CI App variables, secrets, or installations may be managed."
   }
 }
 
@@ -267,13 +267,9 @@ run "ci_github_app_synced_per_ci_folder" {
   command = plan
 
   variables {
-    subfolders   = {}
-    org_policies = {}
-    ci_github_app = {
-      app_id           = "1234567"
-      installation_id  = "7654321"
-      private_key_path = "./tests/fixtures/ci_app_private_key.txt"
-    }
+    subfolders        = {}
+    org_policies      = {}
+    ci_github_app_dir = "./tests/fixtures/ci_app"
     folders = {
       unified-data-platform = {
         display_name = "unified-data-platform"
@@ -328,30 +324,22 @@ run "ci_github_app_synced_per_ci_folder" {
   }
 }
 
-run "reject_non_numeric_ci_app_id" {
+run "reject_ci_app_dir_without_installation_id" {
   command = plan
 
   variables {
-    ci_github_app = {
-      app_id           = "x-ruiz-promotion"
-      installation_id  = "7654321"
-      private_key_path = "./tests/fixtures/ci_app_private_key.txt"
-    }
+    ci_github_app_dir = "./tests/fixtures/ci_app_no_installation"
   }
 
-  expect_failures = [var.ci_github_app]
+  expect_failures = [var.ci_github_app_dir]
 }
 
-run "reject_missing_ci_app_private_key" {
+run "reject_missing_ci_app_dir" {
   command = plan
 
   variables {
-    ci_github_app = {
-      app_id           = "1234567"
-      installation_id  = "7654321"
-      private_key_path = "./tests/fixtures/does-not-exist.pem"
-    }
+    ci_github_app_dir = "./tests/fixtures/does-not-exist"
   }
 
-  expect_failures = [var.ci_github_app]
+  expect_failures = [var.ci_github_app_dir]
 }

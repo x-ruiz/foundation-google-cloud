@@ -261,24 +261,21 @@ variable "org_policies" {
   }
 }
 
-variable "ci_github_app" {
-  description = "Optional org CI GitHub App (created once by scripts/create_ci_github_app.py). When set, its id and private key are synced to every CI folder repository with sync_github_vars = true as <PREFIX>_CI_APP_ID / <PREFIX>_CI_APP_PRIVATE_KEY, and the App is installed on those repositories, so workflows can mint short-lived tokens whose PRs trigger CI. The key is read from private_key_path (outside the repo) and stored only in the KMS-encrypted state."
-  type = object({
-    app_id           = string
-    installation_id  = string
-    private_key_path = string
-  })
-  default = null
+variable "ci_github_app_dir" {
+  description = "Optional local credentials directory of the org CI GitHub App, in the github-bot-identity skill layout (e.g. ~/.config/gh-bot/promotion, created by `create_app.py --bot promotion --preset promotion` and initialized by `gh-bot promotion whoami`). OpenTofu reads app_id and installation_id from app.json and the key from private-key.pem, syncs <PREFIX>_CI_APP_ID / <PREFIX>_CI_APP_PRIVATE_KEY to every CI folder repository with sync_github_vars = true, and installs the App on those repositories. The key is stored only in the KMS-encrypted state. null disables."
+  type        = string
+  default     = null
 
   validation {
-    condition = var.ci_github_app == null ? true : (
-      can(regex("^[0-9]+$", var.ci_github_app.app_id)) && can(regex("^[0-9]+$", var.ci_github_app.installation_id))
-    )
-    error_message = "ci_github_app.app_id and ci_github_app.installation_id must be numeric strings."
+    condition     = var.ci_github_app_dir == null ? true : (fileexists("${pathexpand(var.ci_github_app_dir)}/app.json") && fileexists("${pathexpand(var.ci_github_app_dir)}/private-key.pem"))
+    error_message = "ci_github_app_dir must contain app.json and private-key.pem (create the App with the github-bot-identity skill's create_app.py)."
   }
 
   validation {
-    condition     = var.ci_github_app == null ? true : fileexists(pathexpand(var.ci_github_app.private_key_path))
-    error_message = "ci_github_app.private_key_path must point to an existing private key file (see scripts/create_ci_github_app.py)."
+    condition = var.ci_github_app_dir == null ? true : (
+      can(regex("^[0-9]+$", tostring(jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json")).app_id))) &&
+      can(regex("^[0-9]+$", tostring(jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json")).installation_id)))
+    )
+    error_message = "app.json in ci_github_app_dir must have numeric app_id and installation_id. Run `gh-bot <bot> whoami` once to record the installation id."
   }
 }

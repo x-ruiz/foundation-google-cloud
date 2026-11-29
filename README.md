@@ -79,12 +79,10 @@ platform_gcp_org_bootstrap/
 │   ├── bootstrap_init.sh      # Automated Org IAM preflight, ADC check, tfvars scaffold & tofu apply
 │   ├── test_bootstrap_init.sh # Offline mocked unit tests for bootstrap_init.sh
 │   ├── onboard_folder.sh      # Interactive/CLI folder onboarding & graduated-repo re-bind + PR helper
-│   ├── test_onboard_folder.sh # Offline mocked unit tests for onboard_folder.sh
-│   ├── create_ci_github_app.py      # One-time CI GitHub App creation (manifest flow) + tfvars output
-│   └── test_create_ci_github_app.sh # Offline tests for create_ci_github_app.py
+│   └── test_onboard_folder.sh # Offline mocked unit tests for onboard_folder.sh
 ├── tests/
 │   ├── bootstrap.tftest.hcl   # Offline mocked OpenTofu unit tests (folders, WIF, policies, CI App, validations)
-│   └── fixtures/              # Placeholder CI App key file for mocked tests (not a real key)
+│   └── fixtures/              # Placeholder CI App credential dirs for mocked tests (not real keys)
 ├── main.tf                    # Seed project, required APIs, hardened GCS state bucket, Cloud KMS
 ├── folders.tf                 # Top-level folders & second-level subfolders
 ├── org_policies.tf            # Org-level, folder-level & subfolder-level google_org_policy_policy
@@ -230,27 +228,21 @@ When `ci.sync_github_vars = true` (default), OpenTofu manages these 7 org-owned 
 
 Workflows that open PRs (e.g. release promotion) can't rely on the default `GITHUB_TOKEN`. GitHub blocks Actions from creating PRs unless a repository setting allows it, and PRs it opens never trigger `pull_request` workflows, so their plans and gates don't run. Instead, this repo manages an org **CI GitHub App** whose short-lived installation tokens workflows mint with `actions/create-github-app-token`. There's no personal access token to create or rotate.
 
-1. **Create and install the App (once, ~1 minute, two clicks):**
+1. **Create and install the App (once, two clicks)** with the [`github-bot-identity`](https://github.com/x-ruiz/playground-ai-engineering/tree/main/skills/github-bot-identity) skill's `promotion` preset, the same flow used for the other bot Apps:
    ```bash
-   python3 scripts/create_ci_github_app.py --owner <github_owner>   # add --org for an organization
+   python3 skills/github-bot-identity/scripts/create_app.py --bot promotion --name x-ruiz-promotion --preset promotion   # in playground-ai-engineering
+   gh-bot promotion whoami   # verifies the key and records installation_id in app.json
    ```
-   Click **Create GitHub App**, then on the install page choose **Only select repositories**, pick any one CI repository, and click **Install**. The script saves the App id and private key under `~/.config/platform-gcp-org-bootstrap/ci-github-app/` (key mode `0600`; never inside this repo) and prints a block like:
-   ```hcl
-   ci_github_app = {
-     app_id           = "1234567"
-     installation_id  = "7654321"
-     private_key_path = "~/.config/platform-gcp-org-bootstrap/ci-github-app/private-key.pem"
-   }
-   ```
-2. **Add the block to `terraform.tfvars` and `tofu apply`.** For every CI folder with `sync_github_vars = true`, OpenTofu manages:
+   On the install page, choose **Only select repositories**, pick any one CI repository, and click **Install**. Credentials live in `~/.config/gh-bot/promotion/` (`app.json` and `private-key.pem`, key mode `0600`), never in this repo.
+2. **Set `ci_github_app_dir = "~/.config/gh-bot/promotion"` in `terraform.tfvars` and run `tofu apply`.** OpenTofu reads `app_id` and `installation_id` from `app.json` and the key from `private-key.pem`. For every CI folder with `sync_github_vars = true`, OpenTofu manages:
 
    | Resource | Name | Value |
    | :--- | :--- | :--- |
    | Actions variable | `<PREFIX>_CI_APP_ID` | App id |
-   | Actions secret | `<PREFIX>_CI_APP_PRIVATE_KEY` | Contents of `private_key_path` |
+   | Actions secret | `<PREFIX>_CI_APP_PRIVATE_KEY` | Contents of `private-key.pem` |
    | App installation | repository of `ci.github_repository` | Added to the App's installation (deduplicated per repo) |
 
-The App has `contents: write`, `pull_requests: write` and `metadata: read`, with no webhooks. The key ends up in the KMS-encrypted state and in GitHub secrets only. **To rebuild on a new machine:** copy the key file to the same path (or update `private_key_path`) and apply; nothing else is manual. **To rotate the key:** generate a new key on the App's settings page, replace the file, and apply.
+The App has `contents: write`, `pull_requests: write` and `metadata: read`, with no webhooks. The key ends up in the KMS-encrypted state and in GitHub secrets only. **To rebuild on a new machine:** copy `~/.config/gh-bot/promotion/` (or rerun the skill's `create_app.py`) and apply; nothing else is manual. **To rotate the key:** generate a new key on the App's settings page, replace `private-key.pem`, and apply.
 
 ## Quality & Offline Verification
 
@@ -265,6 +257,5 @@ tflint --recursive --config="$(pwd)/.tflint.hcl"
 trivy config --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform' --skip-dirs '**/.tofu' .
 bash -n scripts/bootstrap_init.sh && bash scripts/test_bootstrap_init.sh
 bash -n scripts/onboard_folder.sh && bash scripts/test_onboard_folder.sh
-bash scripts/test_create_ci_github_app.sh
 tofu test -verbose
 ```

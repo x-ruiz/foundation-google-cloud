@@ -40,7 +40,8 @@ resource "github_actions_variable" "folder_ci" {
 # Spec 01 REQ-08: optional org CI GitHub App. Workflows mint short-lived installation tokens
 # from it (PRs opened with GITHUB_TOKEN never trigger pull_request workflows).
 locals {
-  ci_app_folders = var.ci_github_app == null ? {} : {
+  ci_app_config = var.ci_github_app_dir == null ? null : jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json"))
+  ci_app_folders = var.ci_github_app_dir == null ? {} : {
     for folder_key, cfg in local.ci_folders : folder_key => {
       owner      = split("/", cfg.github_repository)[0]
       repository = split("/", cfg.github_repository)[1]
@@ -56,12 +57,12 @@ resource "github_actions_variable" "ci_app_id" {
 
   repository    = each.value.repository
   variable_name = "${each.value.prefix}_CI_APP_ID"
-  value         = var.ci_github_app.app_id
+  value         = tostring(local.ci_app_config.app_id)
 
   lifecycle {
     precondition {
       condition     = each.value.owner == var.github_owner
-      error_message = "ci.github_repository owner must match var.github_owner when ci_github_app is set."
+      error_message = "ci.github_repository owner must match var.github_owner when ci_github_app_dir is set."
     }
   }
 }
@@ -71,12 +72,12 @@ resource "github_actions_secret" "ci_app_private_key" {
 
   repository  = each.value.repository
   secret_name = "${each.value.prefix}_CI_APP_PRIVATE_KEY"
-  value       = sensitive(file(pathexpand(var.ci_github_app.private_key_path)))
+  value       = sensitive(file("${pathexpand(var.ci_github_app_dir)}/private-key.pem"))
 }
 
 resource "github_app_installation_repository" "ci_app" {
   for_each = local.ci_app_repositories
 
-  installation_id = var.ci_github_app.installation_id
+  installation_id = tostring(local.ci_app_config.installation_id)
   repository      = each.value
 }
