@@ -56,7 +56,7 @@ locals {
   #   {
   #     "unified-data-platform" = {
   #       owner      = "x-ruiz"
-  #       repository = "playground-cloud-engineering"
+  #       repository = "platform_unified_data"
   #       prefix     = "UDP_GCP"   # -> UDP_GCP_CI_APP_ID / UDP_GCP_CI_APP_PRIVATE_KEY
   #     }
   #   }
