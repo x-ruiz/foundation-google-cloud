@@ -251,3 +251,107 @@ run "reject_invalid_folder_repo_format" {
 
   expect_failures = [var.folders]
 }
+
+# ---- Spec 01 REQ-08 / TC-008: optional org CI GitHub App -------------------------------
+
+run "ci_github_app_disabled_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(github_actions_variable.ci_app_id) == 0 && length(github_actions_secret.ci_app_private_key) == 0 && length(github_app_installation_repository.ci_app) == 0
+    error_message = "With ci_github_app = null, no CI App variables, secrets, or installations may be managed."
+  }
+}
+
+run "ci_github_app_synced_per_ci_folder" {
+  command = plan
+
+  variables {
+    subfolders   = {}
+    org_policies = {}
+    ci_github_app = {
+      app_id           = "1234567"
+      installation_id  = "7654321"
+      private_key_path = "./tests/fixtures/ci_app_private_key.txt"
+    }
+    folders = {
+      unified-data-platform = {
+        display_name = "unified-data-platform"
+        ci = {
+          github_repository    = "x-ruiz/playground-cloud-engineering"
+          plan_sa_account_id   = "sa-tofu-plan"
+          apply_sa_account_id  = "sa-tofu-apply"
+          github_var_prefix    = "UDP_GCP"
+          folder_id_var_suffix = "PLATFORM_FOLDER_ID"
+        }
+      }
+      shared-repo-folder = {
+        display_name = "shared-repo-folder"
+        ci = {
+          github_repository = "x-ruiz/playground-cloud-engineering"
+          github_var_prefix = "SHARED"
+        }
+      }
+      no-sync-folder = {
+        display_name = "no-sync-folder"
+        ci = {
+          github_repository = "x-ruiz/platform-ai-gcp"
+          sync_github_vars  = false
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = github_actions_variable.ci_app_id["unified-data-platform"].variable_name == "UDP_GCP_CI_APP_ID" && github_actions_variable.ci_app_id["unified-data-platform"].value == "1234567" && github_actions_variable.ci_app_id["unified-data-platform"].repository == "playground-cloud-engineering"
+    error_message = "CI App id must be synced as <PREFIX>_CI_APP_ID on the folder's repository."
+  }
+
+  assert {
+    condition     = github_actions_secret.ci_app_private_key["unified-data-platform"].secret_name == "UDP_GCP_CI_APP_PRIVATE_KEY" && github_actions_secret.ci_app_private_key["shared-repo-folder"].secret_name == "SHARED_CI_APP_PRIVATE_KEY"
+    error_message = "CI App private key must be synced as <PREFIX>_CI_APP_PRIVATE_KEY per CI folder."
+  }
+
+  assert {
+    condition     = !contains(keys(github_actions_variable.ci_app_id), "no-sync-folder") && !contains(keys(github_actions_secret.ci_app_private_key), "no-sync-folder")
+    error_message = "Folders with sync_github_vars = false must not receive CI App credentials."
+  }
+
+  assert {
+    condition     = length(github_app_installation_repository.ci_app) == 1 && github_app_installation_repository.ci_app["playground-cloud-engineering"].installation_id == "7654321"
+    error_message = "The CI App must be installed once per synced repository (deduplicated across folders)."
+  }
+
+  assert {
+    condition     = length(github_actions_variable.folder_ci) == 14
+    error_message = "The 7 org-owned variables per CI folder must stay unchanged when the CI App is enabled."
+  }
+}
+
+run "reject_non_numeric_ci_app_id" {
+  command = plan
+
+  variables {
+    ci_github_app = {
+      app_id           = "x-ruiz-ci"
+      installation_id  = "7654321"
+      private_key_path = "./tests/fixtures/ci_app_private_key.txt"
+    }
+  }
+
+  expect_failures = [var.ci_github_app]
+}
+
+run "reject_missing_ci_app_private_key" {
+  command = plan
+
+  variables {
+    ci_github_app = {
+      app_id           = "1234567"
+      installation_id  = "7654321"
+      private_key_path = "./tests/fixtures/does-not-exist.pem"
+    }
+  }
+
+  expect_failures = [var.ci_github_app]
+}

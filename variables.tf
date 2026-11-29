@@ -260,3 +260,25 @@ variable "org_policies" {
     error_message = "Each org_policies key must be a valid GCP constraint name (e.g., iam.disableServiceAccountKeyCreation or gcp.resourceLocations)."
   }
 }
+
+variable "ci_github_app" {
+  description = "Optional org CI GitHub App (created once by scripts/create_ci_github_app.py). When set, its id and private key are synced to every CI folder repository with sync_github_vars = true as <PREFIX>_CI_APP_ID / <PREFIX>_CI_APP_PRIVATE_KEY, and the App is installed on those repositories, so workflows can mint short-lived tokens whose PRs trigger CI. The key is read from private_key_path (outside the repo) and stored only in the KMS-encrypted state."
+  type = object({
+    app_id           = string
+    installation_id  = string
+    private_key_path = string
+  })
+  default = null
+
+  validation {
+    condition = var.ci_github_app == null ? true : (
+      can(regex("^[0-9]+$", var.ci_github_app.app_id)) && can(regex("^[0-9]+$", var.ci_github_app.installation_id))
+    )
+    error_message = "ci_github_app.app_id and ci_github_app.installation_id must be numeric strings."
+  }
+
+  validation {
+    condition     = var.ci_github_app == null ? true : fileexists(pathexpand(var.ci_github_app.private_key_path))
+    error_message = "ci_github_app.private_key_path must point to an existing private key file (see scripts/create_ci_github_app.py)."
+  }
+}

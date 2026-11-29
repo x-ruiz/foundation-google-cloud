@@ -69,6 +69,8 @@ jobs:
           bash -n scripts/onboard_folder.sh
           bash scripts/test_bootstrap_init.sh
           bash scripts/test_onboard_folder.sh
+          python3 -m py_compile scripts/create_ci_github_app.py
+          bash scripts/test_create_ci_github_app.sh
 
       - name: Run OpenTofu mocked unit tests
         run: tofu test -verbose

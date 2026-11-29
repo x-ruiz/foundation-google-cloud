@@ -36,3 +36,47 @@ resource "github_actions_variable" "folder_ci" {
     }
   }
 }
+
+# Spec 01 REQ-08: optional org CI GitHub App. Workflows mint short-lived installation tokens
+# from it (PRs opened with GITHUB_TOKEN never trigger pull_request workflows).
+locals {
+  ci_app_folders = var.ci_github_app == null ? {} : {
+    for folder_key, cfg in local.ci_folders : folder_key => {
+      owner      = split("/", cfg.github_repository)[0]
+      repository = split("/", cfg.github_repository)[1]
+      prefix     = cfg.github_var_prefix
+    } if cfg.sync_github_vars
+  }
+  # One installation association per repository, even if several folders share it.
+  ci_app_repositories = toset([for f in local.ci_app_folders : f.repository])
+}
+
+resource "github_actions_variable" "ci_app_id" {
+  for_each = local.ci_app_folders
+
+  repository    = each.value.repository
+  variable_name = "${each.value.prefix}_CI_APP_ID"
+  value         = var.ci_github_app.app_id
+
+  lifecycle {
+    precondition {
+      condition     = each.value.owner == var.github_owner
+      error_message = "ci.github_repository owner must match var.github_owner when ci_github_app is set."
+    }
+  }
+}
+
+resource "github_actions_secret" "ci_app_private_key" {
+  for_each = local.ci_app_folders
+
+  repository  = each.value.repository
+  secret_name = "${each.value.prefix}_CI_APP_PRIVATE_KEY"
+  value       = sensitive(file(pathexpand(var.ci_github_app.private_key_path)))
+}
+
+resource "github_app_installation_repository" "ci_app" {
+  for_each = local.ci_app_repositories
+
+  installation_id = var.ci_github_app.installation_id
+  repository      = each.value
+}
