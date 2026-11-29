@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Automated Phase 0 + Phase 1 Org bootstrap preflight for platform_gcp_org_bootstrap:
+# Automated Phase 0 + Phase 1 Org bootstrap preflight for platform-gcp-org-bootstrap:
 #   1. Verifies gcloud/tofu prerequisites and active gcloud identity
 #   2. Auto-discovers (or reads existing terraform.tfvars) Org, Billing, and GitHub owner values
 #   3. Validates all inputs against variables.tf regex contracts
@@ -38,7 +38,7 @@ usage() {
 Usage: bootstrap_init.sh [OPTIONS]
 
 Automates base GCP Org IAM setup, ADC verification, initial population of
-terraform.tfvars, and OpenTofu init / plan / apply for platform_gcp_org_bootstrap.
+terraform.tfvars, and OpenTofu init / plan / apply for platform-gcp-org-bootstrap.
 
 Note: If terraform.tfvars already exists, its contents (including folders,
 subfolders, and org_policies maps) are preserved untouched unless

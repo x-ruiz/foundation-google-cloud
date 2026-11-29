@@ -1,8 +1,8 @@
-# GCP Organization Bootstrap (`platform_gcp_org_bootstrap`)
+# GCP Organization Bootstrap (`platform-gcp-org-bootstrap`)
 
 Generalized OpenTofu Organization-level landing zone foundation for Google Cloud, governed by [Spec 01: GCP Org Bootstrap, Multi-Folder Governance, KMS State & Keyless WIF](./specs/01_gcp_org_bootstrap_and_wif.md). Manages the Organization Seed project, Cloud KMS-encrypted GCS remote state, an org-wide GitHub OIDC Workload Identity Federation (WIF) pool, declarative multi-tier GCP Folders (`var.folders` + `var.subfolders`), optional per-folder keyless CI/CD identities & GitHub Actions variables, and Organization/Folder-level GCP Organization Policies (`google_org_policy_policy`).
 
-> **Scope Boundary:** This repository strictly owns **Org-level and Folder-level foundations**. Workload/environment projects (such as `udp-dev`, `uat`, `prod`), VPCs, and billing budgets live in downstream platform repositories (e.g., `platform_unified_data_gcp/infra/platform` & `infra/envs`).
+> **Scope Boundary:** This repository strictly owns **Org-level and Folder-level foundations**. Workload/environment projects (such as `udp-dev`, `uat`, `prod`), VPCs, and billing budgets live in downstream platform repositories (e.g., [`platform-unified-data`](https://github.com/x-ruiz/platform-unified-data)'s `infra/stacks/platform` & `infra/envs`).
 
 ## Key Capabilities
 
@@ -67,7 +67,7 @@ flowchart TB
 ## Repository Layout
 
 ```text
-platform_gcp_org_bootstrap/
+platform-gcp-org-bootstrap/
 ├── .agents/skills/
 │   └── folder-onboarding/     # Repo-local Antigravity skill: interactive folder onboarding + PR
 ├── .github/workflows/ci.yml   # Format, validate, TFLint, Trivy, script & OpenTofu mocked tests
@@ -143,7 +143,7 @@ For a brand-new GCP Org without an existing remote state bucket yet, temporarily
 ## Onboarding Folders, Updating Graduated Repos & Organization Policies
 
 > **Important — How `ci.github_repository` Works:**
-> `folders/<folder-key>.yaml` files are **Git-tracked** (containing zero secrets or Org/Billing IDs) and loaded automatically by `folders.tf`. When a folder opts into `ci`, its `ci.github_repository` points to the **downstream GitOps repository that deploys into that folder**—not `platform_gcp_org_bootstrap` itself. For example, [`folders/unified-data-platform.yaml`](./folders/unified-data-platform.yaml) currently points to `x-ruiz/playground-cloud-engineering` because `platform_unified_data_gcp` still deploys from there.
+> `folders/<folder-key>.yaml` files are **Git-tracked** (containing zero secrets or Org/Billing IDs) and loaded automatically by `folders.tf`. When a folder opts into `ci`, its `ci.github_repository` points to the **downstream GitOps repository that deploys into that folder**—not `platform-gcp-org-bootstrap` itself. For example, [`folders/unified-data-platform.yaml`](./folders/unified-data-platform.yaml) points to `x-ruiz/platform-unified-data`, the repository that deploys into that folder.
 >
 > **Every time you onboard a new GCP Folder OR graduate a downstream project into its own standalone repository**, you MUST add or update its `folders/<folder-key>.yaml` manifest here (and apply after merging) so WIF allowlists the new repository, binds its folder-scoped Plan/Apply SAs, and syncs the 7 org-owned GitHub Actions variables to it.
 
@@ -258,7 +258,7 @@ flowchart LR
         State[("KMS-encrypted state\nholds key copy")]
     end
 
-    subgraph Repo["3. Each CI repository · e.g. platform_unified_data"]
+    subgraph Repo["3. Each CI repository · e.g. platform-unified-data"]
         Var["Actions variable\n<PREFIX>_CI_APP_ID"]
         Sec["Actions secret\n<PREFIX>_CI_APP_PRIVATE_KEY"]
         Inst["App installation\nset in GitHub · all repos"]
