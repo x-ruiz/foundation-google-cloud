@@ -2,14 +2,14 @@
 name: folder-onboarding
 description: >-
   Onboard a new GCP Folder (or update an existing folder's downstream GitHub repository
-  after a playground project graduates) in `platform-gcp-org-bootstrap` by gathering
+  after a playground project graduates) in `foundation-google-cloud` by gathering
   required inputs, generating or updating `folders/<folder-key>.yaml`, running local
   OpenTofu/TFLint/Trivy verification, and automatically creating a branch and GitHub PR
   via `gh pr create`. Use whenever the user asks to onboard a new GCP folder, add a
   platform folder, bind a GitHub repo to a folder's WIF, or update a folder's repository.
 ---
 
-# Folder Onboarding (`platform-gcp-org-bootstrap`)
+# Folder Onboarding (`foundation-google-cloud`)
 
 Automates declarative GCP Folder onboarding (and downstream repository re-binding when a project graduates) through Git-tracked `folders/<folder-key>.yaml` manifests and PR review.
 

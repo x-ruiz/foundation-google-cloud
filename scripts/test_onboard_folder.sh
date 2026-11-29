@@ -28,7 +28,7 @@ cat > "${STUB_BIN}/gh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "${GH_LOG}"
-echo "https://github.com/x-ruiz/platform-gcp-org-bootstrap/pull/99"
+echo "https://github.com/x-ruiz/foundation-google-cloud/pull/99"
 exit 0
 EOF
 chmod +x "${STUB_BIN}/gh"
