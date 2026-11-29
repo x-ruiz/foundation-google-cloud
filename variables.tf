@@ -138,6 +138,7 @@ variable "folders" {
       sync_github_vars     = optional(bool, true)
       github_var_prefix    = optional(string)
       folder_id_var_suffix = optional(string, "FOLDER_ID")
+      state_prefix         = optional(string, "envs/")
     }))
     org_policies = optional(map(object({
       inherit_from_parent = optional(bool, false)
@@ -195,6 +196,14 @@ variable "folders" {
       )
     ])
     error_message = "ci.github_var_prefix must be uppercase letters, digits, or underscores starting with a letter."
+  }
+
+  validation {
+    condition = alltrue([
+      for f in values(var.folders) :
+      f.ci == null ? true : can(regex("^([a-z0-9][a-z0-9._-]*/)+$", f.ci.state_prefix))
+    ])
+    error_message = "ci.state_prefix must be one or more lowercase path segments ending with '/', e.g. \"envs/\"."
   }
 }
 

@@ -343,3 +343,67 @@ run "reject_missing_ci_app_dir" {
 
   expect_failures = [var.ci_github_app_dir]
 }
+
+# ---- Spec 01 REQ-05 / TC-009: plan SA Day-0 create-only state binding --------------------
+
+run "plan_sa_day0_state_create_only" {
+  command = plan
+
+  variables {
+    subfolders   = {}
+    org_policies = {}
+    folders = {
+      unified-data-platform = {
+        display_name = "unified-data-platform"
+        ci = {
+          github_repository = "x-ruiz/platform-unified-data"
+          github_var_prefix = "UDP_GCP"
+        }
+      }
+      custom-prefix-folder = {
+        display_name = "custom-prefix-folder"
+        ci = {
+          github_repository = "x-ruiz/platform-other"
+          state_prefix      = "teams/other/"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.folder_plan_state_bootstrap["unified-data-platform"].role == "roles/storage.objectCreator"
+    error_message = "Day-0 state binding must be create-only (roles/storage.objectCreator cannot overwrite or delete)."
+  }
+
+  assert {
+    condition = alltrue([
+      strcontains(google_storage_bucket_iam_member.folder_plan_state_bootstrap["unified-data-platform"].condition[0].expression, "/objects/envs/"),
+      strcontains(google_storage_bucket_iam_member.folder_plan_state_bootstrap["unified-data-platform"].condition[0].expression, "endsWith(\"/default.tfstate\")"),
+      strcontains(google_storage_bucket_iam_member.folder_plan_state_bootstrap["custom-prefix-folder"].condition[0].expression, "/objects/teams/other/"),
+    ])
+    error_message = "Day-0 state binding must be scoped to default.tfstate under each folder's state_prefix (default envs/)."
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.folder_plan_state_viewer["unified-data-platform"].role == "roles/storage.objectViewer"
+    error_message = "Plan SA read access to state must remain objectViewer."
+  }
+}
+
+run "reject_invalid_state_prefix" {
+  command = plan
+
+  variables {
+    folders = {
+      bad-prefix = {
+        display_name = "bad-prefix"
+        ci = {
+          github_repository = "x-ruiz/platform-bad"
+          state_prefix      = "/envs"
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.folders]
+}

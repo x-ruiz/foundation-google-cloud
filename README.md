@@ -217,7 +217,7 @@ When `ci.sync_github_vars = true` (default), OpenTofu manages these 7 org-owned 
 | Variable | Source |
 | :--- | :--- |
 | `<PREFIX>_WIF_PROVIDER` | Org-wide GitHub OIDC WIF provider path |
-| `<PREFIX>_PLAN_SA` | Folder-scoped read-only plan SA email |
+| `<PREFIX>_PLAN_SA` | Folder-scoped plan SA email (read-only on existing state; may only *create* a missing `default.tfstate` under `ci.state_prefix` for Day-0 init) |
 | `<PREFIX>_APPLY_SA` | Folder-scoped branch-gated apply SA email |
 | `<PREFIX>_STATE_BUCKET` | Org Seed GCS state bucket name |
 | `<PREFIX>_STATE_KMS_KEY_ID` | Cloud KMS CryptoKey ID for `gcp_kms` state encryption |

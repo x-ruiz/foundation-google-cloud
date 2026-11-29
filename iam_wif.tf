@@ -36,6 +36,7 @@ locals {
       sync_github_vars     = f.ci.sync_github_vars
       github_var_prefix    = coalesce(f.ci.github_var_prefix, upper(replace(k, "-", "_")))
       folder_id_var_suffix = f.ci.folder_id_var_suffix
+      state_prefix         = f.ci.state_prefix
     }
     if f.ci != null
   }
@@ -191,8 +192,27 @@ resource "google_storage_bucket_iam_member" "folder_plan_state_lock" {
   }
 }
 
+# Day-0: when <state_prefix>.../default.tfstate does not exist yet, `tofu init` creates an empty
+# state object. roles/storage.objectCreator can create a NEW object but cannot overwrite or delete
+# (overwriting requires storage.objects.delete), so plan SAs can never modify existing state.
+# Scoped by IAM condition to default.tfstate objects under the folder's state prefix only.
+resource "google_storage_bucket_iam_member" "folder_plan_state_bootstrap" {
+  for_each = local.ci_folders
+
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectCreator"
+  member = "serviceAccount:${google_service_account.folder_plan[each.key].email}"
+
+  condition {
+    title       = "AllowDay0StateCreateOnly"
+    description = "Create (never overwrite/delete) default.tfstate under the folder's state prefix so a read-only plan can initialize a new env's state."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.state.name}/objects/${each.value.state_prefix}\") && resource.name.endsWith(\"/default.tfstate\")"
+  }
+}
+
 # OpenTofu's gcp_kms key_provider wraps a fresh data key during init even on read-only plan.
-# Plan SAs remain strictly read-only via roles/storage.objectViewer (GCS) and roles/viewer (Folder).
+# Plan SAs otherwise stay read-only: roles/storage.objectViewer (GCS) and roles/viewer (Folder),
+# plus the .tflock-only and Day-0 create-only conditional grants above.
 resource "google_kms_crypto_key_iam_member" "folder_plan_kms" {
   for_each = local.ci_folders
 

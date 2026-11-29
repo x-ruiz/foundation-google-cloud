@@ -6,7 +6,7 @@
 | **Owner** | Xavier Ruiz |
 | **Component** | `platform-gcp-org-bootstrap/` root module + `scripts/bootstrap_init.sh` |
 | **Stack** | OpenTofu `>= 1.8.0, < 2.0.0` · `hashicorp/google ~> 6.0` · `hashicorp/random ~> 3.6` · `integrations/github ~> 6.0` |
-| **Archetype / Tier** | Infrastructure-as-Code & GitOps (Org Bootstrap & Landing Zone) · Full Spec (`8 REQs`, `8 TCs`) |
+| **Archetype / Tier** | Infrastructure-as-Code & GitOps (Org Bootstrap & Landing Zone) · Full Spec (`8 REQs`, `9 TCs`) |
 
 ---
 
@@ -34,7 +34,7 @@ flowchart TB
         subgraph GovZone["Multi-Folder Hierarchy & Keyless CI"]
             WIFPool{"Org WIF Pool & GitHub OIDC\nAllowlisted Repos Only\nFail-Closed if Empty"}
             Folders["var.folders & var.subfolders\n2-Tier Folder Hierarchy\nPer-Folder org_policies"]
-            PlanSA["Per-Folder Plan SA\nRead-Only PR Plan\n.tflock-Only Bucket Write"]
+            PlanSA["Per-Folder Plan SA\nRead-Only PR Plan\n.tflock + Day-0 State Create-Only"]
             ApplySA["Per-Folder Apply SA\nBranch-Gated Apply\nFolder-Scoped IAM Only"]
         end
     end
@@ -81,7 +81,7 @@ flowchart TB
 
 ### Done Looks Like
 - `tofu fmt -check -recursive`, `tofu validate`, `tflint --recursive`, `trivy config` (`HIGH,CRITICAL`), offline `tofu test`, and `scripts/test_bootstrap_init.sh` all exit `0`.
-- Live apply produces an encrypted GCS state object with zero diff on re-plan, and `TC-001`–`TC-008` pass.
+- Live apply produces an encrypted GCS state object with zero diff on re-plan, and `TC-001`–`TC-009` pass.
 
 ---
 
@@ -159,7 +159,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | `region` | `string` | `"us-central1"` | Primary GCP region for Seed bucket & KMS |
 | `cost_center` | `string` | `"platform-engineering"` | Mandatory `cost_center` label value |
 | `state_kms_key_id` | `string` | *required* | Cloud KMS CryptoKey ID for `gcp_kms` encryption |
-| `folders` | `map(object)` | `{}` | Top-level folders with optional `ci` & `org_policies` |
+| `folders` | `map(object)` | `{}` | Top-level folders with optional `ci` (incl. `state_prefix`, default `"envs/"`, lowercase segments ending `/`) & `org_policies` |
 | `subfolders` | `map(object)` | `{}` | 2nd-level folders with optional `org_policies` |
 | `org_policies` | `map(object)` | `{}` | Organization-level policy rules |
 | `ci_github_app_dir` | `string` | `null` | `github-bot-identity` dir (e.g. `~/.config/gh-bot/promotion`) with `app.json` (numeric `app_id`) and `private-key.pem` |
@@ -181,7 +181,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | Principal & Condition | Scope | Assigned Roles | Purpose |
 | :--- | :--- | :--- | :--- |
 | `folder_plan[k]` (`repository == ci.github_repository`) | Target Folder `k` | `viewer`, `iam.securityReviewer`, `serviceusage.serviceUsageConsumer` (configurable) | Read-only PR plan + API quota billing to env projects |
-| `folder_plan[k]` (same repo) | State Bucket & KMS | `storage.objectViewer`, conditional `.tflock`-only `objectUser`, `cloudkms.cryptoKeyEncrypterDecrypter` | Encrypted state init + lock handling without state write |
+| `folder_plan[k]` (same repo) | State Bucket & KMS | `storage.objectViewer`, conditional `.tflock`-only `objectUser`, conditional create-only `objectCreator` on `<ci.state_prefix>…/default.tfstate`, `cloudkms.cryptoKeyEncrypterDecrypter` | Encrypted state init + lock handling; on Day-0 `tofu init` may **create** a missing empty state, but can never overwrite or delete existing state |
 | `folder_apply[k]` (`repository_ref == <repo>:refs/heads/<apply_branch>`) | Target Folder `k` | `projectCreator`, `projectDeleter`, `projectIamAdmin`, `compute.networkAdmin`, `serviceUsageAdmin`, `monitoring.notificationChannelEditor` (configurable) | Provision env projects & infra inside folder `k` only |
 | `folder_apply[k]` (same branch) | Billing, Bucket & KMS | Optional `billing.user`/`billing.costsManager`, `storage.objectUser`, `cloudkms.cryptoKeyEncrypterDecrypter` | Link projects, manage budgets & write encrypted state |
 | Local Operator (`bootstrap_init.sh`) | Organization | `folderAdmin`, `projectCreator`, `billing.admin`, `orgpolicy.policyAdmin` | One-time Org bootstrap execution |
@@ -192,6 +192,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 
 ### Key Invariants
 - **Zero Org-wide CI blast radius:** No folder CI Service Account holds Organization-level IAM roles, and WIF fails closed (`"false"`) when no repositories are authorized.
+- **Plan SAs never modify state:** The only plan-SA write grants are conditional: `.tflock` objects, and **create-only** `default.tfstate` under the folder's `state_prefix` (Day-0 init). Overwriting or deleting existing state requires `storage.objects.delete`, which plan SAs never hold.
 - **Zero static credentials:** No `google_service_account_key` resources or JSON keys exist anywhere in code or CI.
 - **Destruction guardrails:** Seed project (`PREVENT`), state bucket (`force_destroy = false`, `prevent_destroy = true`), KMS key (`prevent_destroy = true`), and folders (`deletion_protection = true` default) reject accidental destroys.
 - **CI App key custody:** The App private key lives only in the local key file, the KMS-encrypted state, and GitHub secrets; never in the repo or `terraform.tfvars`.
@@ -221,3 +222,4 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | `TC-006` (`REQ-07`) | Preflight script happy path & modes (Mocked) | `scripts/test_bootstrap_init.sh` verifies auto-discovery, Org IAM, decoupled `tfvars`, `--skip-apply`, `--auto-approve`, and exit `2`/`1` negative paths. |
 | `TC-007` (`REQ-07`) | Preflight dry-run & `tfvars` preservation (Mocked) | `--dry-run` performs zero mutations; re-running against an existing `terraform.tfvars` preserves custom `folders` and `org_policies` maps untouched. |
 | `TC-008` (`REQ-08`) | CI GitHub App sync & script (Mocked) | `tofu test` proves zero App resources by default, `<PREFIX>_CI_APP_ID`/`_CI_APP_PRIVATE_KEY` per synced folder, skipped `sync_github_vars = false` folders, unchanged 7 variables, and validation failures (missing dir, non-numeric `app_id`). |
+| `TC-009` (`REQ-05`) | Plan SA Day-0 state create-only (Mocked) | `tofu test` proves each CI folder's plan SA gets `roles/storage.objectCreator` conditioned on `objects/<state_prefix>` + `/default.tfstate` (default `envs/`, custom prefixes honored), `objectViewer` stays unchanged, and a malformed `state_prefix` fails validation. |
