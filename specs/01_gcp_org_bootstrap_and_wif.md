@@ -6,7 +6,7 @@
 | **Owner** | Xavier Ruiz |
 | **Component** | `platform_gcp_org_bootstrap/` root module + `scripts/bootstrap_init.sh` |
 | **Stack** | OpenTofu `>= 1.8.0, < 2.0.0` · `hashicorp/google ~> 6.0` · `hashicorp/random ~> 3.6` · `integrations/github ~> 6.0` |
-| **Archetype / Tier** | Infrastructure-as-Code & GitOps (Org Bootstrap & Landing Zone) · Full Spec (`7 REQs`, `7 TCs`) |
+| **Archetype / Tier** | Infrastructure-as-Code & GitOps (Org Bootstrap & Landing Zone) · Full Spec (`8 REQs`, `8 TCs`) |
 
 ---
 
@@ -77,10 +77,11 @@ flowchart TB
 - **Strict folder-scoped dual CI identities:** Each CI-enabled folder receives a read-only `plan` SA and a branch-gated `apply` SA (`refs/heads/<apply_branch>`) with zero Organization-level IAM roles.
 - **Enforced client-side KMS state encryption:** Native OpenTofu `gcp_kms` + `aes_gcm` encryption (`enforced = true`) protects remote state and plans without permitting plaintext fallback.
 - **Clean Org vs. Platform ownership boundary:** Org bootstrap manages strictly the 7 org-owned GitHub variables per CI folder while leaving environment project IDs and budget alert emails to downstream platform repositories.
+- **Optional org CI GitHub App instead of PATs:** Tokens minted from a least-privilege GitHub App (created with the shared `github-bot-identity` skill) let CI open PRs that trigger downstream checks (the default `GITHUB_TOKEN` cannot), with no personal token to create, rotate, or set by hand.
 
 ### Done Looks Like
 - `tofu fmt -check -recursive`, `tofu validate`, `tflint --recursive`, `trivy config` (`HIGH,CRITICAL`), offline `tofu test`, and `scripts/test_bootstrap_init.sh` all exit `0`.
-- Live apply produces an encrypted GCS state object with zero diff on re-plan, and `TC-001`–`TC-007` pass.
+- Live apply produces an encrypted GCS state object with zero diff on re-plan, and `TC-001`–`TC-008` pass.
 
 ---
 
@@ -92,11 +93,13 @@ flowchart TB
 - Provision a hardened GCS remote state bucket paired with a Cloud KMS KeyRing and 90-day-rotating CryptoKey driving enforced OpenTofu `gcp_kms` + `aes_gcm` state and plan encryption.
 - Manage a declarative two-tier GCP Folder hierarchy (`var.folders` + optional `var.subfolders`) with configurable deletion protection and opt-in Organization/Folder Policies.
 - Provision an org-wide GitHub OIDC WIF pool, optional per-folder dual CI Service Accounts (`plan` and `apply`) with folder-scoped IAM, and strictly the 7 org-owned GitHub Actions variables per CI folder when `sync_github_vars = true`.
+- When `ci_github_app_dir` points at an org CI GitHub App's credentials (created by the `github-bot-identity` skill), sync its id and private key to each synced CI repository and manage its repository installations.
 
 ### Out of Scope (Non-Goals)
 - **Workload & environment projects:** Environment projects (`dev`/`uat`/`prod`), VPCs, budgets, and platform-specific GitHub variables (`*_DEV_PROJECT_ID`, `*_BUDGET_ALERT_EMAIL`) belong exclusively in downstream platform repositories.
 - **Static credentials:** Zero `google_service_account_key` resources or long-lived GCP JSON secrets anywhere in code or CI.
 - **Data-layer workloads:** BigQuery, BigLake, Dataproc, Composer, and medallion buckets belong in downstream platform repositories.
+- **Creating GitHub Apps:** GitHub exposes no API for it, so creation and the first install use the shared `github-bot-identity` skill (`promotion` preset), not this repository.
 - **One-time state migration mechanics:** Any temporary state-adoption shims belong in migration runbooks/PRs, not this evergreen contract.
 
 ---
@@ -121,6 +124,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | `REQ-05` | Keyless Org WIF & dual per-folder CI SAs | Eliminates static keys and isolates CI blast radius per folder and branch | One org-wide WIF Pool & GitHub OIDC Provider allowlisting configured repos (failing closed when empty) + per-folder read-only `plan` and branch-gated `apply` SAs |
 | `REQ-06` | Org-owned GitHub Actions variables | Delivers bootstrap coordinates to downstream repos without owning platform env vars | When `sync_github_vars = true`, manage strictly the 7 org-owned GitHub Actions variables per CI folder (§4.1) |
 | `REQ-07` | Automated bootstrap preflight script | Prevents manual CLI mistakes while preserving hand-edited multi-folder configs | `scripts/bootstrap_init.sh` validates tools/inputs, binds base Org IAM (§4.4), verifies Billing & ADC, preserves existing `terraform.tfvars` by default, and runs OpenTofu |
+| `REQ-08` | Optional org CI GitHub App | Lets CI open PRs that trigger downstream checks without personal tokens | OpenTofu reads the App's `github-bot-identity` credentials dir (`ci_github_app_dir`), syncs its id/key, and installs it on every synced CI repo (§4.1) |
 
 ---
 
@@ -136,6 +140,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | **Multi-Folder Hierarchy** | Top-level `var.folders` + 2nd-level `var.subfolders`; `deletion_protection = true` default; opt-in Organization Policies (`{}` default) |
 | **Org WIF Pool & OIDC** | Single org-wide pool + GitHub OIDC provider; allowlists configured repos and fails closed (`"false"`) when empty |
 | **GitHub Actions Variables** | Strictly 7 per CI folder (`sync_github_vars = true`): `<PREFIX>_WIF_PROVIDER`, `_PLAN_SA`, `_APPLY_SA`, `_STATE_BUCKET`, `_STATE_KMS_KEY_ID`, `_<FOLDER_ID_SUFFIX>`, `_BILLING_ACCOUNT_ID` |
+| **CI GitHub App (optional)** | When `ci_github_app_dir` is set, per synced CI folder: variable `<PREFIX>_CI_APP_ID`, secret `<PREFIX>_CI_APP_PRIVATE_KEY`, and one installation per repository; App permissions `contents`/`pull_requests: write`, `metadata: read`, no webhooks |
 | **Preflight Script** | Supports default run, `--dry-run` (zero mutations), `--skip-apply`, `--auto-approve`, and `--overwrite-tfvars` |
 
 ### 4.2 Root Module Inputs
@@ -156,6 +161,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | `folders` | `map(object)` | `{}` | Top-level folders with optional `ci` & `org_policies` |
 | `subfolders` | `map(object)` | `{}` | 2nd-level folders with optional `org_policies` |
 | `org_policies` | `map(object)` | `{}` | Organization-level policy rules |
+| `ci_github_app_dir` | `string` | `null` | `github-bot-identity` dir (e.g. `~/.config/gh-bot/promotion`) with `app.json` (numeric `app_id`, `installation_id`) and `private-key.pem` |
 
 ### 4.3 Root Module Outputs
 
@@ -187,6 +193,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 - **Zero Org-wide CI blast radius:** No folder CI Service Account holds Organization-level IAM roles, and WIF fails closed (`"false"`) when no repositories are authorized.
 - **Zero static credentials:** No `google_service_account_key` resources or JSON keys exist anywhere in code or CI.
 - **Destruction guardrails:** Seed project (`PREVENT`), state bucket (`force_destroy = false`, `prevent_destroy = true`), KMS key (`prevent_destroy = true`), and folders (`deletion_protection = true` default) reject accidental destroys.
+- **CI App key custody:** The App private key lives only in the local key file, the KMS-encrypted state, and GitHub secrets; never in the repo or `terraform.tfvars`.
 - **Org vs. Platform ownership boundary:** Platform environment variables (`*_DEV_PROJECT_ID`, `*_BUDGET_ALERT_EMAIL`) are never managed in this repository.
 
 ### Failure Modes
@@ -196,6 +203,7 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | Invalid `org_id`, `billing_account_id`, `seed_project_id`, or `ci.github_repository` | OpenTofu validation error (or script exit `2`) | Fails fast before any GCP API call or file write |
 | Non-`apply_branch` attempts to impersonate `folder_apply[k]` | GCP STS `403 PERMISSION_DENIED` | Enforced server-side by WIF principal binding |
 | Missing `roles/billing.admin` on external Billing Account or mismatched ADC | `bootstrap_init.sh` exit `1` (or ADC refresh prompt) | Prints remediation before running `tofu apply` |
+| Missing `app.json`/`private-key.pem` or non-numeric ids in `ci_github_app_dir` | OpenTofu validation error | Fails at plan; zero GitHub writes |
 | `tofu init` without KMS decrypt permission | OpenTofu `Failed to decrypt state` | Fail-closed (`enforced = true`); rejects plaintext state |
 
 ---
@@ -211,3 +219,4 @@ Exact parameter names, defaults, and constraints live once in **Section 4**.
 | `TC-005` (`REQ-03`, `REQ-06`) | Live apply & KMS state encryption | Encrypted GCS state verified (ciphertext, zero plaintext fallback) and subsequent `tofu plan` yields zero diff. |
 | `TC-006` (`REQ-07`) | Preflight script happy path & modes (Mocked) | `scripts/test_bootstrap_init.sh` verifies auto-discovery, Org IAM, decoupled `tfvars`, `--skip-apply`, `--auto-approve`, and exit `2`/`1` negative paths. |
 | `TC-007` (`REQ-07`) | Preflight dry-run & `tfvars` preservation (Mocked) | `--dry-run` performs zero mutations; re-running against an existing `terraform.tfvars` preserves custom `folders` and `org_policies` maps untouched. |
+| `TC-008` (`REQ-08`) | CI GitHub App sync & script (Mocked) | `tofu test` proves zero App resources by default, `<PREFIX>_CI_APP_ID`/`_CI_APP_PRIVATE_KEY` per synced folder, skipped `sync_github_vars = false` folders, one installation per repo, unchanged 7 variables, and validation failures (missing dir, missing `installation_id`). |

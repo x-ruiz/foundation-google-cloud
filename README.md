@@ -81,7 +81,8 @@ platform_gcp_org_bootstrap/
 │   ├── onboard_folder.sh      # Interactive/CLI folder onboarding & graduated-repo re-bind + PR helper
 │   └── test_onboard_folder.sh # Offline mocked unit tests for onboard_folder.sh
 ├── tests/
-│   └── bootstrap.tftest.hcl   # Offline mocked OpenTofu unit tests (folders, WIF, policies, validations)
+│   ├── bootstrap.tftest.hcl   # Offline mocked OpenTofu unit tests (folders, WIF, policies, CI App, validations)
+│   └── fixtures/              # Placeholder CI App credential dirs for mocked tests (not real keys)
 ├── main.tf                    # Seed project, required APIs, hardened GCS state bucket, Cloud KMS
 ├── folders.tf                 # Top-level folders & second-level subfolders
 ├── org_policies.tf            # Org-level, folder-level & subfolder-level google_org_policy_policy
@@ -222,6 +223,84 @@ When `ci.sync_github_vars = true` (default), OpenTofu manages these 7 org-owned 
 | `<PREFIX>_STATE_KMS_KEY_ID` | Cloud KMS CryptoKey ID for `gcp_kms` state encryption |
 | `<PREFIX>_<FOLDER_ID_SUFFIX>` | Created folder ID (`folders/<id>`, default suffix `FOLDER_ID`) |
 | `<PREFIX>_BILLING_ACCOUNT_ID` | GCP Billing Account ID |
+
+### CI GitHub App (Optional: PRs from CI That Trigger CI)
+
+Workflows that open PRs (e.g. release promotion) can't rely on the default `GITHUB_TOKEN`. GitHub blocks Actions from creating PRs unless a repository setting allows it, and PRs it opens never trigger `pull_request` workflows, so their plans and gates don't run. Instead, this repo manages an org **CI GitHub App** whose short-lived installation tokens workflows mint with `actions/create-github-app-token`. There's no personal access token to create or rotate.
+
+1. **Create and install the App (once, two clicks)** with the [`github-bot-identity`](https://github.com/x-ruiz/playground-ai-engineering/tree/main/skills/github-bot-identity) skill's `promotion` preset, the same flow used for the other bot Apps:
+   ```bash
+   python3 skills/github-bot-identity/scripts/create_app.py --bot promotion --name x-ruiz-promotion --preset promotion   # in playground-ai-engineering
+   gh-bot promotion whoami   # verifies the key and records installation_id in app.json
+   ```
+   On the install page, choose **Only select repositories**, pick any one CI repository, and click **Install**. Credentials live in `~/.config/gh-bot/promotion/` (`app.json` and `private-key.pem`, key mode `0600`), never in this repo.
+2. **Set `ci_github_app_dir = "~/.config/gh-bot/promotion"` in `terraform.tfvars` and run `tofu apply`.** OpenTofu reads `app_id` and `installation_id` from `app.json` and the key from `private-key.pem`. For every CI folder with `sync_github_vars = true`, OpenTofu manages:
+
+   | Resource | Name | Value |
+   | :--- | :--- | :--- |
+   | Actions variable | `<PREFIX>_CI_APP_ID` | App id |
+   | Actions secret | `<PREFIX>_CI_APP_PRIVATE_KEY` | Contents of `private-key.pem` |
+   | App installation | repository of `ci.github_repository` | Added to the App's installation (deduplicated per repo) |
+
+How the App id and key are copied into each CI repository (`github_actions.tf`), and how workflows use them:
+
+```mermaid
+%%{init: {"theme": "base", "themeCSS": "svg { background-color: #09090B !important; border-radius: 8px; }", "themeVariables": {"darkMode": true, "background": "#09090B", "mainBkg": "#18181B", "textColor": "#F4F4F5", "primaryColor": "#18181B", "primaryTextColor": "#F4F4F5", "primaryBorderColor": "#7C3AED", "lineColor": "#A855F7", "secondaryColor": "#16141F", "tertiaryColor": "#0F0F14", "edgeLabelBackground": "#18181B", "clusterBkg": "#0F0F14", "clusterBorder": "#52525B", "titleColor": "#D8B4FE", "fontFamily": "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif", "fontSize": "13px"}, "flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 56, "padding": 14}}}%%
+flowchart LR
+    subgraph Local["1. Operator machine · ~/.config/gh-bot/promotion/"]
+        AppJson[("app.json\napp_id · installation_id")]
+        Pem[("private-key.pem\nmode 0600")]
+    end
+
+    subgraph Tofu["2. tofu apply · github_actions.tf"]
+        Dir{"var.ci_github_app_dir"}
+        Cfg["local.ci_app_config\nparsed app.json"]
+        Folders["local.ci_app_folders\nCI folders with sync_github_vars\nowner · repository · prefix"]
+        Repos["local.ci_app_repositories\ndeduplicated repo names"]
+        State[("KMS-encrypted state\nholds key copy")]
+    end
+
+    subgraph Repo["3. Each CI repository · e.g. playground-cloud-engineering"]
+        Var["Actions variable\n<PREFIX>_CI_APP_ID"]
+        Sec["Actions secret\n<PREFIX>_CI_APP_PRIVATE_KEY"]
+        Inst["App installation\nrepo added to installation_id"]
+        Wf(["Promote workflow\nactions/create-github-app-token"])
+        PR["Promotion PR\ntriggers pr-check"]
+    end
+
+    Dir -.->|"reads"| AppJson
+    Dir -.->|"reads"| Pem
+    AppJson ==> Cfg
+    Cfg ==>|"app_id"| Var
+    Folders ==>|"for_each"| Var
+    Folders ==>|"for_each"| Sec
+    Pem ==>|"sensitive file read"| Sec
+    Folders ==> Repos
+    Repos ==>|"for_each"| Inst
+    Cfg -.->|"installation_id"| Inst
+    Sec -.-> State
+    Var ==> Wf
+    Sec ==> Wf
+    Wf ==>|"1h installation token"| PR
+
+    classDef core fill:#2E1065,stroke:#A855F7,stroke-width:2px,color:#F5F3FF
+    classDef service fill:#18181B,stroke:#7C3AED,stroke-width:1.5px,color:#F4F4F5
+    classDef store fill:#09090B,stroke:#C084FC,stroke-width:1.5px,color:#EDE9FE
+    classDef external fill:#27272A,stroke:#71717A,stroke-width:1.5px,color:#E4E4E7
+    classDef guard fill:#3B0764,stroke:#E879F9,stroke-width:2px,stroke-dasharray:5 3,color:#FAF5FF
+
+    class Cfg,Folders,Repos core
+    class Var,Sec,Inst,PR service
+    class AppJson,Pem,State store
+    class Wf external
+    class Dir guard
+
+    style Local fill:#0F0F14,stroke:#52525B,stroke-width:1.5px,color:#D8B4FE
+    style Tofu fill:#16141F,stroke:#6D28D9,stroke-width:1.25px,stroke-dasharray:4 3,color:#C4B5FD
+    style Repo fill:#0F0F14,stroke:#52525B,stroke-width:1.5px,color:#D8B4FE
+```
+
+The App has `contents: write`, `pull_requests: write` and `metadata: read`, with no webhooks. The key ends up in the KMS-encrypted state and in GitHub secrets only. **To rebuild on a new machine:** copy `~/.config/gh-bot/promotion/` (or rerun the skill's `create_app.py`) and apply; nothing else is manual. **To rotate the key:** generate a new key on the App's settings page, replace `private-key.pem`, and apply.
 
 ## Quality & Offline Verification
 
