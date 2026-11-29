@@ -39,8 +39,27 @@ resource "github_actions_variable" "folder_ci" {
 
 # Spec 01 REQ-08: optional org CI GitHub App. Workflows mint short-lived installation tokens
 # from it (PRs opened with GITHUB_TOKEN never trigger pull_request workflows).
+# How the App id/key are copied into each CI repo: see the diagram in README.md
+# ("CI GitHub App (Optional: PRs from CI That Trigger CI)").
 locals {
+  # Parsed ~/.config/gh-bot/<bot>/app.json (written by github-bot-identity create_app.py + `gh-bot <bot> whoami`):
+  #   {
+  #     app_id          = 5974927
+  #     slug            = "x-ruiz-promotion"
+  #     owner           = "x-ruiz"
+  #     html_url        = "https://github.com/apps/x-ruiz-promotion"
+  #     installation_id = 187040340
+  #   }
   ci_app_config = var.ci_github_app_dir == null ? null : jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json"))
+
+  # One entry per CI folder with sync_github_vars = true (folders with sync off are skipped), e.g.:
+  #   {
+  #     "unified-data-platform" = {
+  #       owner      = "x-ruiz"
+  #       repository = "playground-cloud-engineering"
+  #       prefix     = "UDP_GCP"   # -> UDP_GCP_CI_APP_ID / UDP_GCP_CI_APP_PRIVATE_KEY
+  #     }
+  #   }
   ci_app_folders = var.ci_github_app_dir == null ? {} : {
     for folder_key, cfg in local.ci_folders : folder_key => {
       owner      = split("/", cfg.github_repository)[0]
@@ -48,10 +67,14 @@ locals {
       prefix     = cfg.github_var_prefix
     } if cfg.sync_github_vars
   }
-  # One installation association per repository, even if several folders share it.
+  # One installation association per repository, even if several folders share it, e.g.:
+  #   toset(["playground-cloud-engineering"])
   ci_app_repositories = toset([for f in local.ci_app_folders : f.repository])
 }
 
+# Copy flow (README.md diagram): app.json app_id -> <PREFIX>_CI_APP_ID variable, private-key.pem ->
+# <PREFIX>_CI_APP_PRIVATE_KEY secret (one pair per entry in local.ci_app_folders), and the App
+# installation is extended to each repository in local.ci_app_repositories.
 resource "github_actions_variable" "ci_app_id" {
   for_each = local.ci_app_folders
 
