@@ -231,16 +231,15 @@ Workflows that open PRs (e.g. release promotion) can't rely on the default `GITH
 1. **Create and install the App (once, two clicks)** with the [`github-bot-identity`](https://github.com/x-ruiz/playground-ai-engineering/tree/main/skills/github-bot-identity) skill's `promotion` preset, the same flow used for the other bot Apps:
    ```bash
    python3 skills/github-bot-identity/scripts/create_app.py --bot promotion --name x-ruiz-promotion --preset promotion   # in playground-ai-engineering
-   gh-bot promotion whoami   # verifies the key and records installation_id in app.json
+   gh-bot promotion whoami   # verifies the key and the installation
    ```
-   On the install page, choose **Only select repositories**, pick any one CI repository, and click **Install**. Credentials live in `~/.config/gh-bot/promotion/` (`app.json` and `private-key.pem`, key mode `0600`), never in this repo.
-2. **Set `ci_github_app_dir = "~/.config/gh-bot/promotion"` in `terraform.tfvars` and run `tofu apply`.** OpenTofu reads `app_id` and `installation_id` from `app.json` and the key from `private-key.pem`. For every CI folder with `sync_github_vars = true`, OpenTofu manages:
+   On the install page, choose which repositories the App may access. It's currently installed on **All repositories**, so new CI repos work without extra steps; per-repo scoping is deferred to centralized repo onboarding. Credentials live in `~/.config/gh-bot/promotion/` (`app.json` and `private-key.pem`, key mode `0600`), never in this repo.
+2. **Set `ci_github_app_dir = "~/.config/gh-bot/promotion"` in `terraform.tfvars` and run `tofu apply`.** OpenTofu reads `app_id` from `app.json` and the key from `private-key.pem`. For every CI folder with `sync_github_vars = true`, OpenTofu manages:
 
    | Resource | Name | Value |
    | :--- | :--- | :--- |
    | Actions variable | `<PREFIX>_CI_APP_ID` | App id |
    | Actions secret | `<PREFIX>_CI_APP_PRIVATE_KEY` | Contents of `private-key.pem` |
-   | App installation | repository of `ci.github_repository` | Added to the App's installation (deduplicated per repo) |
 
 How the App id and key are copied into each CI repository (`github_actions.tf`), and how workflows use them:
 
@@ -248,7 +247,7 @@ How the App id and key are copied into each CI repository (`github_actions.tf`),
 %%{init: {"theme": "base", "themeCSS": "svg { background-color: #09090B !important; border-radius: 8px; }", "themeVariables": {"darkMode": true, "background": "#09090B", "mainBkg": "#18181B", "textColor": "#F4F4F5", "primaryColor": "#18181B", "primaryTextColor": "#F4F4F5", "primaryBorderColor": "#7C3AED", "lineColor": "#A855F7", "secondaryColor": "#16141F", "tertiaryColor": "#0F0F14", "edgeLabelBackground": "#18181B", "clusterBkg": "#0F0F14", "clusterBorder": "#52525B", "titleColor": "#D8B4FE", "fontFamily": "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif", "fontSize": "13px"}, "flowchart": {"curve": "basis", "nodeSpacing": 42, "rankSpacing": 56, "padding": 14}}}%%
 flowchart LR
     subgraph Local["1. Operator machine · ~/.config/gh-bot/promotion/"]
-        AppJson[("app.json\napp_id · installation_id")]
+        AppJson[("app.json\napp_id")]
         Pem[("private-key.pem\nmode 0600")]
     end
 
@@ -256,14 +255,13 @@ flowchart LR
         Dir{"var.ci_github_app_dir"}
         Cfg["local.ci_app_config\nparsed app.json"]
         Folders["local.ci_app_folders\nCI folders with sync_github_vars\nowner · repository · prefix"]
-        Repos["local.ci_app_repositories\ndeduplicated repo names"]
         State[("KMS-encrypted state\nholds key copy")]
     end
 
     subgraph Repo["3. Each CI repository · e.g. playground-cloud-engineering"]
         Var["Actions variable\n<PREFIX>_CI_APP_ID"]
         Sec["Actions secret\n<PREFIX>_CI_APP_PRIVATE_KEY"]
-        Inst["App installation\nrepo added to installation_id"]
+        Inst["App installation\nset in GitHub · all repos"]
         Wf(["Promote workflow\nactions/create-github-app-token"])
         PR["Promotion PR\ntriggers pr-check"]
     end
@@ -275,9 +273,7 @@ flowchart LR
     Folders ==>|"for_each"| Var
     Folders ==>|"for_each"| Sec
     Pem ==>|"sensitive file read"| Sec
-    Folders ==> Repos
-    Repos ==>|"for_each"| Inst
-    Cfg -.->|"installation_id"| Inst
+    Inst -.->|"grants repo access"| Wf
     Sec -.-> State
     Var ==> Wf
     Sec ==> Wf
@@ -289,7 +285,7 @@ flowchart LR
     classDef external fill:#27272A,stroke:#71717A,stroke-width:1.5px,color:#E4E4E7
     classDef guard fill:#3B0764,stroke:#E879F9,stroke-width:2px,stroke-dasharray:5 3,color:#FAF5FF
 
-    class Cfg,Folders,Repos core
+    class Cfg,Folders core
     class Var,Sec,Inst,PR service
     class AppJson,Pem,State store
     class Wf external

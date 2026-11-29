@@ -262,7 +262,7 @@ variable "org_policies" {
 }
 
 variable "ci_github_app_dir" {
-  description = "Optional local credentials directory of the org CI GitHub App, in the github-bot-identity skill layout (e.g. ~/.config/gh-bot/promotion, created by `create_app.py --bot promotion --preset promotion` and initialized by `gh-bot promotion whoami`). OpenTofu reads app_id and installation_id from app.json and the key from private-key.pem, syncs <PREFIX>_CI_APP_ID / <PREFIX>_CI_APP_PRIVATE_KEY to every CI folder repository with sync_github_vars = true, and installs the App on those repositories. The key is stored only in the KMS-encrypted state. null disables."
+  description = "Optional local credentials directory of the org CI GitHub App, in the github-bot-identity skill layout (e.g. ~/.config/gh-bot/promotion, created by `create_app.py --bot promotion --preset promotion`). OpenTofu reads app_id from app.json and the key from private-key.pem, and syncs <PREFIX>_CI_APP_ID / <PREFIX>_CI_APP_PRIVATE_KEY to every CI folder repository with sync_github_vars = true. The App's repository access is set on its GitHub installation, not here. The key is stored only in the KMS-encrypted state. null disables."
   type        = string
   default     = null
 
@@ -272,10 +272,7 @@ variable "ci_github_app_dir" {
   }
 
   validation {
-    condition = var.ci_github_app_dir == null ? true : (
-      can(regex("^[0-9]+$", tostring(jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json")).app_id))) &&
-      can(regex("^[0-9]+$", tostring(jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json")).installation_id)))
-    )
-    error_message = "app.json in ci_github_app_dir must have numeric app_id and installation_id. Run `gh-bot <bot> whoami` once to record the installation id."
+    condition     = var.ci_github_app_dir == null ? true : can(regex("^[0-9]+$", tostring(jsondecode(file("${pathexpand(var.ci_github_app_dir)}/app.json")).app_id)))
+    error_message = "app.json in ci_github_app_dir must have a numeric app_id."
   }
 }
