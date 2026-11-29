@@ -258,7 +258,7 @@ flowchart LR
         State[("KMS-encrypted state\nholds key copy")]
     end
 
-    subgraph Repo["3. Each CI repository · e.g. playground-cloud-engineering"]
+    subgraph Repo["3. Each CI repository · e.g. platform_unified_data"]
         Var["Actions variable\n<PREFIX>_CI_APP_ID"]
         Sec["Actions secret\n<PREFIX>_CI_APP_PRIVATE_KEY"]
         Inst["App installation\nset in GitHub · all repos"]
