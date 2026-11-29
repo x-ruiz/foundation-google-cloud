@@ -22,6 +22,7 @@ locals {
         sync_github_vars     = try(raw.ci.sync_github_vars, true)
         github_var_prefix    = try(raw.ci.github_var_prefix, null)
         folder_id_var_suffix = try(raw.ci.folder_id_var_suffix, "FOLDER_ID")
+        state_prefix         = try(raw.ci.state_prefix, "envs/")
       }
       org_policies = {
         for constraint, pol in try(raw.org_policies, {}) : constraint => {
