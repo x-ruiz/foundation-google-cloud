@@ -314,7 +314,7 @@ main() {
   parse_args "$@"
 
   if [[ "$NON_INTERACTIVE" != "true" ]]; then
-    log_info "Folder onboarding for platform_gcp_org_bootstrap (press Enter to accept defaults):"
+    log_info "Folder onboarding for platform-gcp-org-bootstrap (press Enter to accept defaults):"
     FOLDER_KEY="$(prompt_value "Folder key (lowercase slug, e.g. ai-platform)" "$FOLDER_KEY")"
   fi
 

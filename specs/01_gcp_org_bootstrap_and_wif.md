@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Approved` *(Graduated from `playground-cloud-engineering/platform_unified_data_gcp`)* |
 | **Owner** | Xavier Ruiz |
-| **Component** | `platform_gcp_org_bootstrap/` root module + `scripts/bootstrap_init.sh` |
+| **Component** | `platform-gcp-org-bootstrap/` root module + `scripts/bootstrap_init.sh` |
 | **Stack** | OpenTofu `>= 1.8.0, < 2.0.0` · `hashicorp/google ~> 6.0` · `hashicorp/random ~> 3.6` · `integrations/github ~> 6.0` |
 | **Archetype / Tier** | Infrastructure-as-Code & GitOps (Org Bootstrap & Landing Zone) · Full Spec (`8 REQs`, `8 TCs`) |
 

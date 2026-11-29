@@ -3,7 +3,7 @@ display_name: "unified-data-platform"
 deletion_protection: true
 
 ci:
-  github_repository: "x-ruiz/platform_unified_data"
+  github_repository: "x-ruiz/platform-unified-data"
   apply_branch: "main"
   plan_sa_account_id: "sa-tofu-plan"
   apply_sa_account_id: "sa-tofu-apply"
