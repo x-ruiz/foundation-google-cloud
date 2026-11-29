@@ -13,7 +13,7 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("app", sys.argv[1])
 app = importlib.util.module_from_spec(spec); spec.loader.exec_module(app)
 
-m = app.build_manifest("x-ruiz-ci", "x-ruiz", "http://127.0.0.1:9")
+m = app.build_manifest("x-ruiz-promotion", "x-ruiz", "http://127.0.0.1:9")
 assert m["public"] is False, "App must be private"
 assert m["hook_attributes"]["active"] is False, "webhooks must be off"
 assert m["default_permissions"] == {"metadata": "read", "contents": "write", "pull_requests": "write"}, m["default_permissions"]

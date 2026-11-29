@@ -333,7 +333,7 @@ run "reject_non_numeric_ci_app_id" {
 
   variables {
     ci_github_app = {
-      app_id           = "x-ruiz-ci"
+      app_id           = "x-ruiz-promotion"
       installation_id  = "7654321"
       private_key_path = "./tests/fixtures/ci_app_private_key.txt"
     }

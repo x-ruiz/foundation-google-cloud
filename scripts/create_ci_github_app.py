@@ -6,7 +6,7 @@ Workflows in CI repositories use this App to mint short-lived installation token
 App token trigger pull_request workflows, and no personal access token is involved.
 
 Usage:
-    python3 scripts/create_ci_github_app.py --owner x-ruiz [--org] [--name x-ruiz-ci]
+    python3 scripts/create_ci_github_app.py --owner x-ruiz [--org] [--name x-ruiz-promotion]
         [--out-dir ~/.config/platform-gcp-org-bootstrap/ci-github-app] [--no-browser]
 
 Flow (two clicks in the browser):
@@ -103,7 +103,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--owner", required=True, help="GitHub user/org that owns the App (= var.github_owner)")
     ap.add_argument("--org", dest="owner_is_org", action="store_true",
                     help="--owner is a GitHub organization (default: a personal account)")
-    ap.add_argument("--name", help="GitHub App name (default: <owner>-ci)")
+    ap.add_argument("--name", help="GitHub App name (default: <owner>-promotion)")
     ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR, help=f"credentials directory (default: {DEFAULT_OUT_DIR})")
     ap.add_argument("--no-browser", action="store_true", help="print URLs instead of opening them")
     args = ap.parse_args(argv)
@@ -111,7 +111,7 @@ def main(argv: list[str]) -> int:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.owner):
         print(f"ERROR: invalid --owner '{args.owner}'.", file=sys.stderr)
         return 2
-    name = args.name or f"{args.owner}-ci"
+    name = args.name or f"{args.owner}-promotion"
     out_dir = pathlib.Path(os.path.expanduser(args.out_dir))
     if (out_dir / "app.json").exists():
         print(f"ERROR: an App is already recorded in {out_dir}; remove it first to create another.", file=sys.stderr)
