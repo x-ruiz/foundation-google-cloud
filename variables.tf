@@ -285,3 +285,16 @@ variable "ci_github_app_dir" {
     error_message = "app.json in ci_github_app_dir must have a numeric app_id."
   }
 }
+
+variable "projects" {
+  description = "Optional general-purpose projects (Spec 02), merged with the `projects:` maps in folders/*.yaml. Each lives under the folder named by folder_key."
+  type = map(object({
+    folder_key        = string
+    display_name      = string
+    project_id_prefix = string
+    services          = optional(set(string), [])
+    labels            = optional(map(string), {})
+    deletion_policy   = optional(string, "PREVENT")
+  }))
+  default = {}
+}

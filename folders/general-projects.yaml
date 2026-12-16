@@ -1,0 +1,13 @@
+# Home for small standalone projects (e.g. project-gre-compass) that have no downstream platform repo.
+# Add an entry under `projects:` to create another project here (Spec 02).
+display_name: "general-projects"
+deletion_protection: true
+
+projects:
+  gre-compass:
+    display_name: "GRE Compass"
+    project_id_prefix: "gre-compass"
+    services:
+      - secretmanager.googleapis.com
+    labels:
+      app: "gre-compass"

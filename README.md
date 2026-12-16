@@ -75,6 +75,7 @@ foundation-google-cloud/
 ├── .github/workflows/ci.yml   # Format, validate, TFLint, Trivy, script & OpenTofu mocked tests
 ├── folders/                   # Git-tracked declarative folder manifests (one YAML per folder)
 │   └── unified-data-platform.yaml
+├── projects.tf                # Spec 02: general-purpose projects declared in folders/*.yaml
 ├── specs/
 │   └── 01_gcp_org_bootstrap_and_wif.md  # Org bootstrap, multi-folder, Org Policies & WIF contract
 ├── scripts/
@@ -315,3 +316,9 @@ bash -n scripts/bootstrap_init.sh && bash scripts/test_bootstrap_init.sh
 bash -n scripts/onboard_folder.sh && bash scripts/test_onboard_folder.sh
 tofu test -verbose
 ```
+
+## General Projects (Spec 02)
+
+`folders/general-projects.yaml` defines a `general-projects` folder for small standalone projects with no downstream platform repo. Add an entry under its `projects:` map to create another project (random suffix, no default network, `PREVENT` deletion, mandatory labels, listed APIs enabled). Project ids are exposed as the `general_project_ids` output.
+
+`gre-compass` lives here and holds the Google OAuth client for `project-gre-compass`. OAuth "Web application" clients cannot be created by OpenTofu: after `tofu apply`, open Google Cloud Console → APIs & Services → Credentials in the `gre-compass-xxxx` project (see `tofu output general_project_ids`), configure the consent screen, and create the client with redirect URI `http://127.0.0.1:8000/auth/callback`.

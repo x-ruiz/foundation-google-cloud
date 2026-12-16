@@ -38,3 +38,8 @@ output "folder_ci_identities" {
     }
   }
 }
+
+output "general_project_ids" {
+  description = "Map of general-purpose project key to generated GCP project ID (Spec 02)."
+  value       = { for k, p in google_project.general : k => p.project_id }
+}
