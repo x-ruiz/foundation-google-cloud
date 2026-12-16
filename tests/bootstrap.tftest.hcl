@@ -407,3 +407,53 @@ run "reject_invalid_state_prefix" {
 
   expect_failures = [var.folders]
 }
+
+run "general_projects_folder_and_project" {
+  command = plan
+
+  variables {
+    load_folders_from_yaml = true
+    folders                = {}
+    subfolders             = {}
+    org_policies           = {}
+  }
+
+  assert {
+    condition     = google_folder.folders["general-projects"].display_name == "general-projects" && google_folder.folders["general-projects"].deletion_protection == true
+    error_message = "The general-projects folder must load from folders/general-projects.yaml with deletion protection."
+  }
+
+  assert {
+    condition     = google_project.general["gre-compass"].project_id == "gre-compass-a1b2" && google_project.general["gre-compass"].auto_create_network == false && google_project.general["gre-compass"].deletion_policy == "PREVENT" && google_project.general["gre-compass"].labels["environment"] == "general"
+    error_message = "Declared projects must get the suffix, no default network, PREVENT and mandatory labels."
+  }
+
+  assert {
+    condition     = contains(keys(google_project_service.general), "gre-compass:secretmanager.googleapis.com")
+    error_message = "Listed services must be enabled on the project."
+  }
+}
+
+run "reject_invalid_project_prefix" {
+  command = plan
+
+  variables {
+    projects = {
+      bad = { folder_key = "ai-platform", display_name = "Bad Project", project_id_prefix = "Bad_Prefix" }
+    }
+  }
+
+  expect_failures = [google_project.general]
+}
+
+run "reject_project_in_unknown_folder" {
+  command = plan
+
+  variables {
+    projects = {
+      lost = { folder_key = "does-not-exist", display_name = "Lost Project", project_id_prefix = "lost-project" }
+    }
+  }
+
+  expect_failures = [google_project.general]
+}
