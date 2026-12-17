@@ -1,13 +1,14 @@
-# Home for small standalone projects (e.g. project-gre-compass) that have no downstream platform repo.
+# Home for small standalone projects that have no downstream platform repo.
 # Add an entry under `projects:` to create another project here (Spec 02).
 display_name: "general-projects"
 deletion_protection: true
 
 projects:
-  gre-compass:
-    display_name: "GRE Compass"
-    project_id_prefix: "gre-compass"
+  # One project for every OAuth client, one client per app (Spec 03).
+  oauth-central:
+    display_name: "Central OAuth"
+    project_id_prefix: "oauth-central"
     services:
       - secretmanager.googleapis.com
     labels:
-      app: "gre-compass"
+      app: "oauth-central"
