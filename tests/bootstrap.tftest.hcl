@@ -424,12 +424,12 @@ run "general_projects_folder_and_project" {
   }
 
   assert {
-    condition     = google_project.general["gre-compass"].project_id == "gre-compass-a1b2" && google_project.general["gre-compass"].auto_create_network == false && google_project.general["gre-compass"].deletion_policy == "PREVENT" && google_project.general["gre-compass"].labels["environment"] == "general"
+    condition     = google_project.general["oauth-central"].project_id == "oauth-central-a1b2" && google_project.general["oauth-central"].auto_create_network == false && google_project.general["oauth-central"].deletion_policy == "PREVENT" && google_project.general["oauth-central"].labels["environment"] == "general" && !contains(keys(google_project.general), "gre-compass")
     error_message = "Declared projects must get the suffix, no default network, PREVENT and mandatory labels."
   }
 
   assert {
-    condition     = contains(keys(google_project_service.general), "gre-compass:secretmanager.googleapis.com")
+    condition     = contains(keys(google_project_service.general), "oauth-central:secretmanager.googleapis.com")
     error_message = "Listed services must be enabled on the project."
   }
 }
