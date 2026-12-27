@@ -457,3 +457,31 @@ run "reject_project_in_unknown_folder" {
 
   expect_failures = [google_project.general]
 }
+
+# ---- Spec 04: unified-app-platform folder and CI identity ------------------------------
+
+run "unified_app_platform_folder_and_ci" {
+  command = plan
+
+  variables {
+    load_folders_from_yaml = true
+    folders                = {}
+    subfolders             = {}
+    org_policies           = {}
+  }
+
+  assert {
+    condition     = google_folder.folders["unified-app-platform"].display_name == "unified-app-platform" && google_folder.folders["unified-app-platform"].deletion_protection == true
+    error_message = "The unified-app-platform folder must load with deletion protection (TC-001)."
+  }
+
+  assert {
+    condition     = contains(keys(google_service_account.folder_plan), "unified-app-platform") && contains(keys(google_service_account.folder_apply), "unified-app-platform")
+    error_message = "The folder must get plan and apply service accounts (TC-002)."
+  }
+
+  assert {
+    condition     = contains(keys(github_actions_variable.folder_ci), "unified-app-platform:UAP_GCP_PLATFORM_FOLDER_ID") && contains(keys(github_actions_variable.folder_ci), "unified-app-platform:UAP_GCP_WIF_PROVIDER")
+    error_message = "Variables with prefix UAP_GCP must be synced (TC-004)."
+  }
+}
