@@ -11,3 +11,4 @@ ci:
   folder_id_var_suffix: "PLATFORM_FOLDER_ID"
   grant_billing_access: true
   sync_github_vars: true
+  state_prefix: "uap/"
