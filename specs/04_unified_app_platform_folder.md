@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Approved` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `folders/unified-app-platform.yaml` · OpenTofu (existing stack) |
 | **Archetype / Tier** | Infrastructure-as-Code · Mini-Spec (`5–10 TCs`) |

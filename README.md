@@ -74,6 +74,7 @@ foundation-google-cloud/
 │   └── folder-onboarding/     # Repo-local Antigravity skill: interactive folder onboarding + PR
 ├── .github/workflows/ci.yml   # Format, validate, TFLint, Trivy, script & OpenTofu mocked tests
 ├── folders/                   # Git-tracked declarative folder manifests (one YAML per folder)
+│   ├── unified-app-platform.yaml
 │   └── unified-data-platform.yaml
 ├── projects.tf                # Spec 02: general-purpose projects declared in folders/*.yaml
 ├── specs/

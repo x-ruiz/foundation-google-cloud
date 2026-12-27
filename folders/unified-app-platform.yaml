@@ -1,0 +1,13 @@
+# Home for the Unified App Platform's environment projects (Spec 04).
+display_name: "unified-app-platform"
+deletion_protection: true
+
+ci:
+  github_repository: "x-ruiz/platform-unified-app"
+  apply_branch: "main"
+  plan_sa_account_id: "sa-tofu-plan"
+  apply_sa_account_id: "sa-tofu-apply"
+  github_var_prefix: "UAP_GCP"
+  folder_id_var_suffix: "PLATFORM_FOLDER_ID"
+  grant_billing_access: true
+  sync_github_vars: true
